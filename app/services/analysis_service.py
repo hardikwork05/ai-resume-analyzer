@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 from app.schemas.analysis import ResumeAnalysisReport, ResumeScoreBreakdown
+from app.utils.skills import extract_skills
 from app.utils.text_analysis import SECTION_ALIASES, keyword_counts
 
 
@@ -35,7 +36,49 @@ class AnalysisService:
             strengths=strengths,
             weaknesses=weaknesses,
             recommendations=recommendations,
+            ats_issues=self._ats_issues(resume_text),
+            detected_skills=extract_skills(resume_text),
         )
+
+    #: Phrasing for each scored section, so the report reads as sentences rather
+    #: than as the dictionary keys it is derived from.
+    SECTION_PHRASES = {
+        "structure": ("The standard sections are all present", "Some standard sections are missing"),
+        "skills": ("A dedicated skills section is present", "No dedicated skills section was found"),
+        "experience": ("Work experience is present", "No work experience section was found"),
+        "education": ("Education is present", "No education section was found"),
+        "projects": ("Projects are present", "No projects section was found"),
+        "ats": ("Professional links are present", "No GitHub or LinkedIn link was found"),
+    }
+
+    def _ats_issues(self, resume_text: str) -> list[str]:
+        """Formatting problems a parser trips on, checked against the raw text."""
+        issues: list[str] = []
+        lower = resume_text.lower()
+
+        if "@" not in resume_text:
+            issues.append("No email address found. A parser that cannot find contact details discards the record.")
+
+        digits = sum(c.isdigit() for c in resume_text)
+        if digits < 12:
+            issues.append(
+                "Almost no numbers appear. Quantified results (team size, latency, volume, cost) "
+                "are what a reader remembers."
+            )
+
+        if "linkedin" not in lower and "github" not in lower:
+            issues.append("No LinkedIn or GitHub link. Both are expected fields in most screening tools.")
+
+        words = len(resume_text.split())
+        if words < 200:
+            issues.append(f"Only about {words} words. That is short enough to read as a draft.")
+        elif words > 1200:
+            issues.append(f"About {words} words. Past roughly two pages, later sections are rarely reached.")
+
+        if "	" in resume_text:
+            issues.append("Tab characters detected, which usually mean a table or column layout that parsers reorder.")
+
+        return issues
 
     def _section_presence(self, resume_text: str) -> dict[str, float]:
         detected = {
@@ -59,8 +102,11 @@ class AnalysisService:
         }
 
     def _summarize_sections(self, section_presence: dict[str, float]) -> tuple[list[str], list[str]]:
-        strengths = [section for section, score in section_presence.items() if score >= 75]
-        weaknesses = [section for section, score in section_presence.items() if score < 75]
+        strengths: list[str] = []
+        weaknesses: list[str] = []
+        for section, score in section_presence.items():
+            good, bad = self.SECTION_PHRASES.get(section, (section, section))
+            (strengths if score >= 75 else weaknesses).append(good if score >= 75 else bad)
         return strengths, weaknesses
 
     def _build_recommendations(self, section_presence: dict[str, float], counts: Iterable[str] | None = None) -> list[str]:

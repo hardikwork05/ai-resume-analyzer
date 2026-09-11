@@ -115,14 +115,19 @@ def create_app() -> FastAPI:
     # CORS headers tell the browser "it's okay, this API accepts requests
     # from these origins." Without CORS, no frontend can call your API.
     #
-    # In production, replace ["*"] with your actual frontend domains:
-    #   allow_origins=["https://myapp.com", "https://staging.myapp.com"]
+    # Origins come from CORS_ORIGINS (comma separated) so deployments differ by
+    # config rather than by code.
+    #
+    # This was allow_origins=["*"] together with allow_credentials=True, which
+    # browsers reject outright: the spec forbids a wildcard origin on a
+    # credentialed request. Auth here travels in an Authorization header rather
+    # than a cookie, so credentials are not needed at all.
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # TODO: Restrict in production
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
 
     # Request logging — logs every request with timing

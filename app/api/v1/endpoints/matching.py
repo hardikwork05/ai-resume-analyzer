@@ -21,7 +21,7 @@ async def match_resume_to_job(
     result: SemanticMatchResult = matching_service.compare(resume_text, payload.job_description)
     return {
         "match_percentage": result.score,
-        "matched_skills": [],
-        "missing_skills": [],
-        "recommendations": [result.explanation],
+        "matched_skills": result.matched_skills,
+        "missing_skills": result.missing_skills,
+        "recommendations": [result.explanation, *result.recommendations],
     }

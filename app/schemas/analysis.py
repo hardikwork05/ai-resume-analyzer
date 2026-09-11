@@ -16,3 +16,7 @@ class ResumeAnalysisReport(BaseModel):
     strengths: list[str]
     weaknesses: list[str]
     recommendations: list[str]
+    #: Parsing and formatting problems that cost the candidate before a human reads it.
+    ats_issues: list[str] = []
+    #: Skills the vocabulary recognised in the resume, for the UI to show back.
+    detected_skills: list[str] = []

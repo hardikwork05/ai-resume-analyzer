@@ -1,20 +1,47 @@
-# AI Resume Analyzer and Career Assistant
+# AI Resume Analyzer
 
-![Python Version](https://img.shields.io/badge/python-3.11%2B-blue)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.109%2B-009688)
-![MongoDB](https://img.shields.io/badge/MongoDB-Native-47A248)
-![Redis](https://img.shields.io/badge/Redis-Cache-DC382D)
-![License](https://img.shields.io/badge/License-MIT-green)
+Applicant tracking systems parse your resume, score it, and reject it without a
+word. This reads the same document the same way and shows you the result.
 
-A production-style FastAPI backend for AI-powered resume analysis, ATS optimization, semantic job matching, and a career guidance assistant.
+![Job match](docs/screenshots/job-match.png)
 
-This repository is built as a portfolio project showcasing modern, highly scalable Backend Engineering architecture (Domain-Driven Design), containerization, background processing, and integration with Generative AI technologies (LLMs, RAG).
+Paste a job description and it names the skills that job asks for and your resume
+does not mention. Matching is deterministic against an 80-entry vocabulary, so the
+gap list is reproducible rather than whatever a model felt like returning.
 
-## Screenshots
+![Hero](docs/screenshots/hero.png)
 
-### Interactive API docs (Swagger UI)
+## Run it
 
-![API docs](docs/screenshots/api-docs.png)
+```bash
+# API  (needs MongoDB on :27017; Redis is optional and degrades cleanly)
+python -m venv .venv && .venv/Scripts/activate
+pip install -r requirements.txt
+uvicorn app.main:app --port 8020
+
+# UI (second terminal)
+cd frontend && npm install && npm run dev
+```
+
+Then open http://localhost:5180. `OPENAI_API_KEY` is only needed for the career
+chat; scoring and matching are deterministic and run without it.
+
+```bash
+pytest -q     # 19 tests
+```
+
+## What it does
+
+1. **Parse** — pulls text out of a PDF or DOCX
+2. **Score** — structure, skills, experience, education, projects and parsability
+3. **Flag** — formatting problems that cost you before a human reads it: no email, no numbers, no links, wrong length
+4. **Compare** — against a pasted job description, naming the skills you are missing
+5. **Advise** — which gap to close first, and what to move off the first page
+
+## How it is built
+
+[ARCHITECTURE.md](ARCHITECTURE.md) walks the request path, the three decisions
+worth defending, and a table of the bugs this codebase had and what fixed them.
 
 ## Architecture & Components
 

@@ -1,21 +1,53 @@
 from datetime import datetime, timedelta, timezone
 
+import bcrypt
 from jose import jwt
-from passlib.context import CryptContext
 
 from app.core.config import settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# bcrypt is used directly rather than through passlib.
+#
+# passlib 1.7.4 (its last release, 2020) reads `bcrypt.__about__.__version__`,
+# which bcrypt removed in 4.1. Version detection then raises, and passlib masks
+# the failure behind "password cannot be longer than 72 bytes" — which is wrong
+# and unactionable for an 8-character password. The effect was that registration
+# failed for every user.
+#
+# bcrypt's own API is two functions, so the dependency bought nothing.
+
+# bcrypt hashes at most 72 bytes and silently ignores the rest, which would make
+# two different long passwords interchangeable. Reject instead of truncating.
+MAX_PASSWORD_BYTES = 72
+
+
+class PasswordTooLongError(ValueError):
+    """Raised when a password exceeds what bcrypt can represent."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            f"Password must be at most {MAX_PASSWORD_BYTES} bytes "
+            "(roughly 72 characters, fewer if it contains emoji or accents)."
+        )
 
 
 def hash_password(password: str) -> str:
     """Hash a raw password before storing it in MongoDB."""
-    return pwd_context.hash(password)
+    raw = password.encode("utf-8")
+    if len(raw) > MAX_PASSWORD_BYTES:
+        raise PasswordTooLongError
+    return bcrypt.hashpw(raw, bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Compare a user-entered password against the stored hash."""
-    return pwd_context.verify(plain_password, hashed_password)
+    raw = plain_password.encode("utf-8")
+    if len(raw) > MAX_PASSWORD_BYTES:
+        return False
+    try:
+        return bcrypt.checkpw(raw, hashed_password.encode("utf-8"))
+    except ValueError:
+        # Stored value is not a valid bcrypt hash.
+        return False
 
 
 def create_access_token(subject: str, expires_minutes: int | None = None) -> str:
