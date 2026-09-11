@@ -1,0 +1,34 @@
+from datetime import datetime, timedelta, timezone
+
+from jose import jwt
+from passlib.context import CryptContext
+
+from app.core.config import settings
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+def hash_password(password: str) -> str:
+    """Hash a raw password before storing it in MongoDB."""
+    return pwd_context.hash(password)
+
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """Compare a user-entered password against the stored hash."""
+    return pwd_context.verify(plain_password, hashed_password)
+
+
+def create_access_token(subject: str, expires_minutes: int | None = None) -> str:
+    """Create a signed JWT access token.
+
+    The `sub` claim stores the user id so protected routes can resolve the user later.
+    """
+    expire_delta = timedelta(minutes=expires_minutes or settings.access_token_expire_minutes)
+    expires_at = datetime.now(timezone.utc) + expire_delta
+    payload = {"sub": subject, "exp": expires_at}
+    return jwt.encode(payload, settings.secret_key, algorithm="HS256")
+
+
+def decode_access_token(token: str) -> dict[str, str]:
+    """Decode a JWT access token."""
+    return jwt.decode(token, settings.secret_key, algorithms=["HS256"])
