@@ -91,14 +91,7 @@ async def get_resume(
     extracts it and passes it to the function. It also appears in the
     Swagger docs as a required field.
     """
-    resume = await resume_service.get_resume(resume_id)
-    # Authorization: verify the resume belongs to the current user
-    if resume["user_id"] != current_user["id"]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You don't have permission to access this resume",
-        )
-    return resume
+    return await resume_service.get_resume(resume_id, current_user["id"])
 
 
 @router.delete("/{resume_id}", status_code=status.HTTP_204_NO_CONTENT)

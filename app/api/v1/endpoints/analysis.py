@@ -12,10 +12,11 @@ collisions. Without namespacing, "abc123" could mean a resume, a user,
 or a task result.
 
 CACHE-ASIDE PATTERN (used here):
-1. Check cache → if hit, return cached result
-2. If miss → compute result
-3. Store in cache for next time
-4. Return result
+1. Check the resume belongs to the caller
+2. Check cache → if hit, return cached result
+3. If miss → compute result
+4. Store in cache for next time
+5. Return result
 
 This is the most common caching pattern. Alternatives:
 - Write-through: Update cache on every write (more consistent, more writes)
@@ -48,14 +49,15 @@ async def analyze_resume(
 
     Results are cached in Redis for 30 minutes to avoid redundant computation.
     """
-    # Step 1: Check if we already analyzed this resume recently
+    # Step 1: Load the resume, which also checks that it is this user's. This has
+    # to come before the cache, or a cached report would be returned to anyone.
+    resume_text = await resume_service.get_resume_text(resume_id, current_user["id"])
+
+    # Step 2: Check if we already analyzed this resume recently
     cache_key = f"analysis:{resume_id}"
     cached_report = await cache_service.get_json(cache_key)
     if cached_report is not None:
         return cached_report
-
-    # Step 2: Fetch resume text from MongoDB
-    resume_text = await resume_service.get_resume_text(resume_id)
 
     # Step 3: Run heuristic analysis (fast, no AI cost)
     report = analysis_service.analyze_resume(resume_text).model_dump()

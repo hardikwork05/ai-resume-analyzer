@@ -13,5 +13,5 @@ async def career_chat(
     current_user: dict = Depends(get_current_user),
     career_service: CareerAssistantService = Depends(get_career_assistant_service),
 ) -> dict:
-    answer = await career_service.answer_question(payload.question, payload.resume_id)
+    answer = await career_service.answer_question(payload.question, current_user["id"], payload.resume_id)
     return {"answer": answer}

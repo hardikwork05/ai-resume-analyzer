@@ -17,7 +17,7 @@ async def match_resume_to_job(
     resume_service: ResumeService = Depends(get_resume_service),
     matching_service: MatchingService = Depends(get_matching_service),
 ) -> dict:
-    resume_text = await resume_service.get_resume_text(resume_id)
+    resume_text = await resume_service.get_resume_text(resume_id, current_user["id"])
     result: SemanticMatchResult = matching_service.compare(resume_text, payload.job_description)
     return {
         "match_percentage": result.score,

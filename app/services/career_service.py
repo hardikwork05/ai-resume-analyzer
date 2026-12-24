@@ -22,10 +22,10 @@ class CareerAssistantService:
             ]
         )
 
-    async def answer_question(self, question: str, resume_id: str | None = None) -> str:
+    async def answer_question(self, question: str, user_id: str, resume_id: str | None = None) -> str:
         resume_context = "No resume context provided yet."
         if resume_id is not None:
-            resume_context = await self.resume_service.get_resume_text(resume_id)
+            resume_context = await self.resume_service.get_resume_text(resume_id, user_id)
 
         chain = self.prompt | self.model
         response = await chain.ainvoke({"resume_context": resume_context, "question": question})

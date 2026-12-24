@@ -30,7 +30,7 @@ where user A can access user B's data by guessing the ID.
 from datetime import datetime, timezone
 
 from bson import ObjectId
-from fastapi import UploadFile
+from fastapi import HTTPException, UploadFile, status
 
 from app.db.mongodb import get_mongo_db
 from app.utils.file_parsers import extract_text_from_upload, validate_resume_filename
@@ -112,37 +112,38 @@ class ResumeService:
 
     # ----- READ ----- #
 
-    async def get_resume_text(self, resume_id: str) -> str:
-        """Retrieve the extracted text for a specific resume.
+    async def _find_owned(self, resume_id: str, user_id: str, projection: dict | None = None) -> dict:
+        """Load a resume, but only if it belongs to this user.
 
-        Used by the analysis, matching, and embedding services to get
-        the resume content without re-parsing the original file.
+        Every read goes through here, so an endpoint cannot forget the check.
+        Someone else's resume and a missing one give the same 404, which keeps
+        the response from confirming that a guessed id exists.
         """
         try:
-            mongo_id = ObjectId(resume_id)
+            query = {"_id": ObjectId(resume_id), "user_id": ObjectId(user_id)}
         except Exception as exc:  # noqa: BLE001
             raise ValueError("Invalid resume id") from exc
 
-        document = await self.collection.find_one({"_id": mongo_id})
+        document = await self.collection.find_one(query, projection)
         if document is None:
-            raise ValueError("Resume not found")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume not found")
+        return document
+
+    async def get_resume_text(self, resume_id: str, user_id: str) -> str:
+        """Retrieve the extracted text of one of this user's resumes.
+
+        Used by analysis, matching and chat to get the resume content without
+        re-parsing the original file.
+        """
+        document = await self._find_owned(resume_id, user_id, {"text": 1})
         return document["text"]
 
-    async def get_resume(self, resume_id: str) -> dict:
-        """Retrieve full resume metadata (without text body).
+    async def get_resume(self, resume_id: str, user_id: str) -> dict:
+        """Retrieve the metadata of one of this user's resumes.
 
-        Returns the serialized resume document for API responses.
         We exclude the 'text' field to keep responses lightweight.
         """
-        try:
-            mongo_id = ObjectId(resume_id)
-        except Exception as exc:  # noqa: BLE001
-            raise ValueError("Invalid resume id") from exc
-
-        document = await self.collection.find_one({"_id": mongo_id})
-        if document is None:
-            raise ValueError("Resume not found")
-        return _serialize_resume(document)
+        return _serialize_resume(await self._find_owned(resume_id, user_id, {"text": 0}))
 
     # ----- LIST ----- #
 
